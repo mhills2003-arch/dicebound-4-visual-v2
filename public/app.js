@@ -1,3 +1,6 @@
+import {paintGuardians} from './v2-maze-guardians.mjs';
+import {mazeTrials} from './v2-maze-boss-trials.mjs';
+import {paintMazeRoom,paintMirrorTile,showMazePanel,bossArtwork} from './v2-maze-glass.mjs?hearts=1';
 import * as monastery from './v2-premium-monastery.mjs?build=v2-q8-diceworks-r1&assembly=4&warrens=1&actors=3&chaos=1&sunken=1&city=1&sky=1&abyss=1&citadel=1';
 import {initPremiumCrypt,isPremiumCryptRoom,premiumCryptReady,paintPremiumCryptFloor,paintPremiumCryptWalls,paintPremiumCryptSurround,paintPremiumCryptAtmosphere,paintPremiumCryptActor,paintPremiumCryptRemains} from './v2-premium-crypt.mjs?build=v2-q6-obstacles-20261120-r3';
 import {initPremiumDesert,isPremiumDesertRoom,premiumDesertReady,paintPremiumDesertFloor,paintPremiumDesertWalls,paintPremiumDesertSurround,paintPremiumDesertAtmosphere,paintPremiumDesertActor} from './v2-premium-desert.mjs?build=v2-q2-polish-20261113-r2';
@@ -258,7 +261,7 @@ let campaign=null,selectedQuest=1,selectedEnemyId=null,lastSeenEvent=null;
 let chatData={messages:[],muted:[],reports:[],adminMuted:false,playersMuted:[]},chatOpen=false,chatSeen=0;
 const trial=new URLSearchParams(location.search).get('trial')==='balance-v9';
 const requestedTrial = new URLSearchParams(location.search).get('trial');
-const desertTrials = new Set([...Array.from({length:15},(_,i)=>'citadel-q15-r'+(i+1)),...Array.from({length:15},(_,i)=>'abyss-q14-r'+(i+1)),...Array.from({length:15},(_,i)=>'sky-q13-r'+(i+1)),...Array.from({length:10},(_,i)=>'city-q12-r'+(i+1)),...Array.from({length:10},(_,i)=>'sunken-q11-r'+(i+1)),...Array.from({length:10},(_,i)=>'chaos-q10-r'+(i+1)),...Array.from({length:8},(_,i)=>'warrens-q9-r'+(i+1)),...Array.from({length:8},(_,i)=>'diceworks-q8-r'+(i+1)),...Array.from({length:8},(_,i)=>'monastery-q7-r'+(i+1)),...Array.from({length:8},(_,i)=>'crypt-q6-r'+(i+1)), 'mine-q2-r1','mine-q2-r2','mine-q2-r3','mine-q2-r4','mine-q2-r5','caravan-q5-r1', 'rushing-dunes-q5-r2',
+const desertTrials = new Set([...mazeTrials,...Array.from({length:15},(_,i)=>'citadel-q15-r'+(i+1)),...Array.from({length:15},(_,i)=>'abyss-q14-r'+(i+1)),...Array.from({length:15},(_,i)=>'sky-q13-r'+(i+1)),...Array.from({length:10},(_,i)=>'city-q12-r'+(i+1)),...Array.from({length:10},(_,i)=>'sunken-q11-r'+(i+1)),...Array.from({length:10},(_,i)=>'chaos-q10-r'+(i+1)),...Array.from({length:8},(_,i)=>'warrens-q9-r'+(i+1)),...Array.from({length:8},(_,i)=>'diceworks-q8-r'+(i+1)),...Array.from({length:8},(_,i)=>'monastery-q7-r'+(i+1)),...Array.from({length:8},(_,i)=>'crypt-q6-r'+(i+1)), 'mine-q2-r1','mine-q2-r2','mine-q2-r3','mine-q2-r4','mine-q2-r5','caravan-q5-r1', 'rushing-dunes-q5-r2',
   'quest5-room3', 'quest5-room4', 'quest5-room5', 'quest5-room6', 'quest5-room7', 'quest5-room8']);
 const desertTrial = desertTrials.has(requestedTrial) ? requestedTrial : null;
 if (desertTrial) $('cinematicQ5Room').value = desertTrial;
@@ -297,7 +300,7 @@ function consumeEvents(snapshot,player){
  }
  lastSeenEvent=events.at(-1)?.id||lastSeenEvent;
 }
-function setConnection(text,ok){connected=ok;$('connectionText').textContent=text;$('connectionDot').classList.toggle('online',ok)}
+function setConnection(text,ok){connected=ok;$('connectionText').textContent=text;$('connectionDot').classList.toggle('online',ok);if(!ok)updateGuardianTargets()}
 function toast(text){const el=$('toast');el.textContent=text;el.style.display='block';clearTimeout(errorTimer);errorTimer=setTimeout(()=>el.style.display='none',3200)}
 function send(packet){if(socket?.readyState!==WebSocket.OPEN){toast('Reconnecting… please wait.');return}socket.send(JSON.stringify(packet))}
 function requestMove(dir){
@@ -391,7 +394,7 @@ function connect(){if(authClosed)return;const u=new URL(ROOT+'/api/ws',location.
   socket.onopen=()=>setConnection(desertTrial?'Live · separate test save':'Live · shared adventure',true);
   socket.onmessage=ev=>{let msg;try{msg=JSON.parse(ev.data)}catch{return};if(msg.type==='state'){state=msg.state;me=state.players[state.me];if(me)consumeEvents(state,me);syncUI();renderChatControls()}
     else if(msg.type==='chat-state'){chatData=msg;renderChat()}
-    else if(msg.type==='error')toast(msg.message);};
+    else if(msg.type==='error'){toast(msg.message);updateGuardianTargets()}};
   socket.onclose=e=>{setConnection('Disconnected · reconnecting',false);if(e.code===4000){authClosed=true;setConnection('Connected on another device',false);toast('This player opened the game on a second device.');return}setTimeout(connect,2200)};
   socket.onerror=()=>setConnection('Connection interrupted',false);
 }
@@ -935,7 +938,7 @@ function drawStoneIso(s,tx,ty,terrain){
   }
   ctx.restore();
 }
-function render(){if(!state||!me)return;
+function render(){if(!state||!me||state.maze?.run)return;
   woodlandLightingToggle.hidden=!anyPremiumActive()||monasteryActive();
   if(!woodlandLightingToggle.hidden){
     woodlandLightingToggle.textContent=premiumMineActive()?(woodlandLightingEnabled?'💎 Cave glow: ON':'💎 Cave glow: OFF'):(woodlandLightingEnabled?'☀ Sunlight: ON':'☾ Sunlight: OFF');
@@ -1136,6 +1139,7 @@ function textEntryFocused(event){
  !!event.target?.closest?.('[contenteditable="true"],[role="textbox"]');
 }
 window.addEventListener('keydown',ev=>{
+ if(state?.maze?.run)return;
  const key=ev.key?.toLowerCase();
  if(ev.key==='Escape'){
   if(!cinHotkeys.hidden){setHotkeyHelp(false);ev.preventDefault();return}
@@ -1312,6 +1316,10 @@ connect();requestAnimationFrame(loop);
 
 // Separate Endgame Maze interface. The ordinary 15-quest canvas remains unchanged.
 function mazeButton(text,command,enabled=true){const b=el('button','bag-action',text);b.type='button';b.disabled=!connected||!enabled;b.addEventListener('click',()=>send(command));return b;}
+function updateGuardianTargets(){
+ const run=state?.maze?.run;
+ if(run&&me)paintGuardians($('mazePainting'),run,connected&&me.hp>0&&!run.battle?.actions?.[me.id],send);
+}
 function updateMazeUI(){
  const maze=state?.maze,panel=$('mazeControlPanel');if(!maze||!panel||!me)return;
  const slots=$('mazeSlotChoices');slots.replaceChildren();
@@ -1328,9 +1336,12 @@ function updateMazeUI(){
  for(const reward of maze.rewards||[]){rewards.append(el('p','',`🏆 Maze ${reward.slot} victory chest · ${reward.rarity}: choose one:`));
   for(const category of ['Sword','Bow','Mace','Staff','Armour'])rewards.append(mazeButton(category,{type:'maze-reward',category}));
  }
+ showMazePanel(panel,Boolean(maze.run));
  const run=maze.run,live=$('mazeLive');live.hidden=!run;if(!run)return;
  $('mazeRoomHeading').textContent=`🧭 Maze ${run.slot}: ${run.room} · depth ${run.depth}`;
- $('mazeRoomStatus').textContent=`Shared discoveries: ${run.seen.length} rooms · clues ${run.cluesFound} · checkpoint ${run.checkpoint}`;
+ $('mazeRoomStatus').textContent=`${me.name} · HP ${me.hp}/${me.maxHp} · Shared discoveries: ${run.seen.length} rooms · clues ${run.cluesFound} · checkpoint ${run.checkpoint}`;
+ paintMazeRoom($('mazePainting'),run);
+ updateGuardianTargets();
  const map=$('mazeMap');map.replaceChildren();
  const nodes=run.seen||[];if(nodes.length){
   const minX=Math.min(...nodes.map(n=>n.x)),minY=Math.min(...nodes.map(n=>n.y));
@@ -1370,21 +1381,27 @@ function updateMazeUI(){
  }
  // Boss room is an actual 7 × 7 tactical arena: all warned squares are visible.
  const arena=$('mazeArena');arena.replaceChildren();arena.hidden=!(isFighting&&run.boss);
+ const art=isFighting && run.boss && bossArtwork(battle.bossState?.id);
+ arena.classList.toggle('mirror-heart',Boolean(art));
+ arena.style.backgroundImage=art ? 'url('+art.floor.href+')' : '';
+ if(art)$('mazeRoomHeading').textContent=run.boss.name+' · The Maze Heart';
  if(isFighting&&run.boss){
   const bs=battle.bossState||{},myTile=me.mazeTile||{x:1,y:3};
   const marked=new Set((battle.warn?.tiles||[]).map(t=>t.x+','+t.y));
   const occupants=Object.values(state.players||{}).filter(p=>p.mazeSlot===run.slot&&run.positions[p.id]===run.roomId&&p.hp>0);
   for(let y=0;y<7;y++)for(let x=0;x<7;x++){
-   const hero=occupants.find(p=>(p.mazeTile?.x??1)===x&&(p.mazeTile?.y??3)===y);
+   const heroes=occupants.filter(p=>(p.mazeTile?.x??1)===x&&(p.mazeTile?.y??3)===y);
+   const hero=heroes[0];
    const fixture=(bs.points||[]).find(t=>t.x===x&&t.y===y);
    const enemy=battle.enemies.find(e=>e.hp>0&&e.x===x&&e.y===y);
    const tile=el('button','maze-arena-cell'+(marked.has(x+','+y)?' danger':'')+(fixture?' fixture':'')+(hero?' hero':'')+(enemy?.role==='boss'?' monarch':''),hero?'♟':enemy?.role==='boss'?'👑':enemy?'⚔':fixture?(fixture.used?'✓':'⚙'):'·');
-   tile.type='button';tile.title=`(${x},${y})${hero?' · '+hero.name:''}${fixture?' · '+fixture.name+(fixture.used?' · used':''):''}${marked.has(x+','+y)?' · DANGER NEXT ROUND':''}`;
+   tile.type='button';tile.title=`(${x},${y})${heroes.length?' · '+heroes.map(p=>p.name).join(', '):''}${fixture?' · '+fixture.name+(fixture.used?' · used':''):''}${marked.has(x+','+y)?' · DANGER NEXT ROUND':''}`;
    const canStep=Math.abs(myTile.x-x)+Math.abs(myTile.y-y)===1&&!battle.actions[me.id]&&me.hp>0;
    const canInteract=fixture&&!fixture.used&&Math.abs(myTile.x-x)+Math.abs(myTile.y-y)<=1&&!battle.actions[me.id]&&me.hp>0;
    tile.disabled=!connected||(!canStep&&!canInteract);
    if(canInteract)tile.addEventListener('click',()=>send({type:'maze-action',action:{type:'interact',point:fixture.id}}));
    else if(canStep)tile.addEventListener('click',()=>send({type:'maze-action',action:{type:'move',tile:{x,y}}}));
+   if(art)paintMirrorTile(tile,{art,heroes,fixture,enemy,warn:marked.has(x+','+y)});
    arena.append(tile);
   }
   enemies.append(el('p','maze-boss-intro',`👑 ${run.boss.mechanic}. ${run.boss.weakness||"The arena objects may reveal a weakness. Search the Maze for more clues."}`));

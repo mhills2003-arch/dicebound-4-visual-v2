@@ -301,7 +301,7 @@ body.hud-board-focus .cin-class-portrait{object-fit:contain;object-position:cent
 body.hud-board-focus .chat-launcher{bottom:147px!important;right:15px!important;z-index:48}
 body.hud-board-focus .chat-drawer{bottom:199px!important;z-index:50}
 @media(max-width:800px){body.hud-board-focus .chat-launcher{bottom:121px!important;right:8px!important;padding:7px 11px;font-size:12px;min-height:34px}body.hud-board-focus .chat-drawer{bottom:164px!important}}
-</style></head>
+</style><link rel="stylesheet" href="./v2-maze-glass.css?hearts=1"></head>
 <body class="hud-board-focus">
 <div id="app">
   <header class="masthead">
@@ -374,6 +374,19 @@ body.hud-board-focus .chat-drawer{bottom:199px!important;z-index:50}
           <option value="chaos-q10-r8">10-8 · Storm Gallery</option>
           <option value="chaos-q10-r9">10-9 · Heart of Chaos</option>
           <option value="chaos-q10-r10">10-10 · Chaos Throne</option>
+          </optgroup>
+          <optgroup label="Endgame Maze">
+            <option value="maze-entrance">Old Vault · expedition entrance</option>
+            <option value="maze-watch">Watch Chamber 002 · guardian fight</option>
+            <option value="maze-lantern">Lantern Court · illustrated branch</option>
+            <option value="maze-crossing">Hollow Crossing · side rooms</option>
+            <option value="maze-three-stones">Stone Crossing, Salt Crypt and Forgotten Shrine</option>
+            <option value="maze-iron-regent">Maze Heart · Iron Regent</option>
+            <option value="maze-cinder-wyrm">Maze Heart · Cinder Wyrm</option>
+            <option value="maze-root-colossus">Maze Heart · Root Colossus</option>
+            <option value="maze-hourglass-warden">Maze Heart · Hourglass Warden</option>
+            <option value="maze-hollow-titan">Maze Heart · Hollow Titan</option>
+            <option value="maze-queen">Maze Heart · Mirror Queen</option>
           </optgroup>
           <optgroup label="Quest 15 · The Last Roll">
             <option value="citadel-q15-r1">15-1 · The Traveller’s Gate</option>
@@ -561,7 +574,8 @@ body.hud-board-focus .chat-drawer{bottom:199px!important;z-index:50}
         <p class="muted">Unlocks after Quest 15. Three save slots, shared map and clues, six possible bosses.</p>
         <div id="mazeSlotChoices"></div><div id="mazeRewardChoices"></div>
         <div id="mazeLive" hidden><h3 id="mazeRoomHeading">Maze chamber</h3>
-          <div id="mazeMap" class="maze-map" role="img" aria-label="Shared Maze discovery map"></div>
+          <div id="mazePainting" hidden></div>
+          <details class="maze-discovery"><summary>Discovery map</summary><div id="mazeMap" class="maze-map" role="img" aria-label="Shared Maze discovery map"></div></details>
           <p id="mazeRoomStatus" class="muted"></p><div id="mazeDirections" class="maze-directions"></div>
           <div id="mazeEnemies"></div><div id="mazeArena" class="maze-arena" aria-label="7 by 7 final boss arena" hidden></div><div id="mazeTactics" class="maze-actions"></div>
           <div id="mazeSearchActions" class="maze-actions"></div>
@@ -595,5 +609,5 @@ body.hud-board-focus .chat-drawer{bottom:199px!important;z-index:50}
   <section id="milestoneNotice" class="milestone-notice" role="alertdialog" aria-live="assertive" aria-label="Adventure achievement" hidden><button type="button" id="noticeClose" aria-label="Dismiss announcement">✕</button><div class="notice-icon">🎲</div><h2 id="noticeTitle"></h2><p id="noticeBody"></p></section>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </div>
-<script type="module" src="./app.js?build=v2-q8-diceworks-r1&mine=v2-q2-polish-20261113-r2&q3=v2-q3-walls-20261114-r1&q4=v2-quest4-glittering-giants-r1&assembly=4&warrens=1&actors=3&chaos=1&sunken=1&city=1&sky=1&abyss=1&citadel=1"></script>
+<script type="module" src="./app.js?build=v2-q8-diceworks-r1&mine=v2-q2-polish-20261113-r2&q3=v2-q3-walls-20261114-r1&q4=v2-quest4-glittering-giants-r1&assembly=4&warrens=1&actors=3&chaos=1&sunken=1&city=1&sky=1&abyss=1&citadel=1&mazeGlass=5"></script>
 </body></html>

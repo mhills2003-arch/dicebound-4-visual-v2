@@ -1,0 +1,55 @@
+/* The live chamber takes the board area even in the compact, board-first HUD. */
+#mazeControlPanel.maze-expedition{position:fixed;left:0;right:0;top:0;bottom:0;z-index:85;overflow:auto;overscroll-behavior:contain;padding:clamp(12px,3vw,32px) max(14px,calc((100vw - 900px)/2));box-sizing:border-box;border:0;border-radius:0;background:#10191b;color:#eee8d8}
+#mazeControlPanel.maze-expedition>h2,#mazeControlPanel.maze-expedition>p,#mazeControlPanel.maze-expedition>#mazeSlotChoices{display:none}
+#mazeLive h3{font:600 clamp(19px,3vw,30px) Georgia,serif;color:#f6e3b5;margin:0 0 12px}
+#mazePainting{position:relative;width:min(100%,720px);margin:0 auto 10px;line-height:0}
+#mazePainting[hidden],#mazeArena[hidden]{display:none}
+#mazePainting .maze-floor{width:100%;height:auto;display:block;border-radius:3px}
+#mazePainting .maze-door{position:absolute;display:block;pointer-events:none}
+.maze-discovery{margin:6px 0 10px}
+.maze-discovery summary{cursor:pointer;color:#e4ca94}
+#mazeLive{display:flex;flex-direction:column}
+#mazeLive[hidden]{display:none}
+#mazeLive #mazeRoomHeading{order:-5}
+#mazeLive #mazePainting,#mazeLive .mirror-heart{order:-4}
+#mazeLive #mazeRoomStatus{order:-2;margin:6px 0}
+#mazeLive #mazeDirections{order:-1}
+#mazeArena.mirror-heart{box-sizing:border-box;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));width:min(100%,62vh,480px);min-width:min(100%,260px);aspect-ratio:1;align-self:center;gap:0;padding:0;border:2px solid #92867d;border-radius:3px;background:#ccc7c7 url('./assets/maze-glass/heart.webp') center/100% 100%}
+#mazeArena.mirror-heart .maze-arena-cell{box-sizing:border-box;position:relative;min-height:0;aspect-ratio:auto;overflow:hidden;padding:0;margin:0;border:1px solid #37303a55;border-radius:0;background:transparent;box-shadow:none;opacity:1}
+#mazeArena.mirror-heart .maze-arena-cell:focus-visible{outline:3px solid #148181;outline-offset:-3px}
+#mazeArena.mirror-heart .danger{background:repeating-linear-gradient(135deg,#ffe3ae8c 0 4px,#af382c99 4px 7px);box-shadow:inset 0 0 0 2px #89261c}
+.mirror-heart img{position:absolute;left:0;width:100%;max-width:100%;object-fit:contain;pointer-events:none}
+.mirror-fixture{height:83%;bottom:1%}
+.mirror-fixture.spent{filter:grayscale(1) brightness(.6)}
+.queen-piece{height:99%;bottom:1%}
+.glass-decoy{height:80%;bottom:3%;filter:grayscale(.95) sepia(.4) hue-rotate(132deg);opacity:.85}
+.maze-hero,.beam-warning{position:absolute;line-height:1;font:bold clamp(10px,1.6vw,16px) system-ui}
+.maze-hero{background:#0e4a50;color:#fff;border:2px solid #8de0d9;border-radius:50%;padding:.32em;bottom:4%}
+.beam-warning{top:0;right:0;background:#962e20;color:white;padding:0 .18em}
+.maze-hero-figure{height:94%;bottom:2%}
+.maze-hero{left:0;padding:1px 3px;border-radius:3px;font-size:clamp(9px,1.2vw,13px)}
+
+#mazePainting .maze-guardians{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none}
+#mazePainting .maze-guardian{position:absolute;transform:translate(-50%,-100%);width:8.77%;height:11.69%;display:block;pointer-events:auto;cursor:pointer;margin:0;padding:0;min-width:0;min-height:0;overflow:visible;border:0;border-radius:4px;box-shadow:none;background:transparent;color:#fff;line-height:1;opacity:1}
+#mazePainting .maze-guardian::before{content:"";position:absolute;bottom:3%;left:16%;width:68%;height:15%;background:#1c160bad;filter:blur(2px);border-radius:50%;pointer-events:none}
+#mazePainting .maze-guardian::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max(100%,44px);height:max(100%,44px)}
+#mazePainting .maze-guardian img{position:relative;width:100%;height:100%;object-fit:contain;filter:drop-shadow(1px 2px 1px #30210db0);pointer-events:none}
+#mazePainting .maze-guardian:focus-visible{outline:2px solid #ffe499;outline-offset:2px}
+#mazePainting .maze-guardian:enabled:hover img{filter:drop-shadow(0 0 2px #fff0b0) brightness(1.1)}
+#mazePainting .maze-guardian:disabled{cursor:default}
+.guardian-die,.maze-guardian progress{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none}
+.guardian-die{top:94%;font:700 clamp(9px,1.4vw,12px)/1 system-ui;background:#1e2421ee;color:#fff6da;border-radius:3px;padding:1px 3px}
+.maze-guardian progress{appearance:none;top:calc(94% + clamp(9px,1.4vw,12px) + 3px);width:61%;height:4px;border:1px solid #281e19;border-radius:2px;background:#362c24;color:#ed9181}
+.maze-guardian progress::-webkit-progress-bar{background:#362c24}
+.maze-guardian progress::-webkit-progress-value{background:#ed9181}
+.maze-guardian progress::-moz-progress-bar{background:#ed9181}
+
+.mirror-heart .maze-minion{height:77%;bottom:2%;filter:drop-shadow(1px 2px 1px #201b16ae)}
+.mirror-heart .mirror-fixture,.mirror-heart .queen-piece{filter:drop-shadow(1px 2px 1px #251b17bc)}
+.mirror-heart .mirror-fixture.spent{filter:grayscale(1) brightness(.58)}
+#mazeArena.mirror-heart .danger{background:repeating-linear-gradient(135deg,#ffca805c 0 4px,#871e1282 4px 8px);box-shadow:inset 0 0 0 2px #ffb27b}
+
+@supports not (aspect-ratio:1){
+  #mazeArena.mirror-heart{grid-template-rows:repeat(7,auto)}
+  #mazeArena.mirror-heart .maze-arena-cell::before{display:block;content:"";padding-top:100%}
+}

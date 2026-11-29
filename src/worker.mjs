@@ -7,13 +7,16 @@ import {ensureMineTrialPlayer} from './mine-trial.mjs';
 import {ensureCaravanTrialPlayer} from './caravan-trial.mjs';
 import {ensureCryptTrialPlayer,ensureMonasteryTrialPlayer,ensureDiceworksTrialPlayer,ensureWarrensTrialPlayer,ensureChaosTrialPlayer,ensureSunkenTrialPlayer,ensureCityTrialPlayer,ensureSkyTrialPlayer,ensureAbyssTrialPlayer,ensureCitadelTrialPlayer} from './crypt-trial.mjs';
 import { DurableObject } from 'cloudflare:workers';
-import {createMaze,joinMaze,leaveMaze,mazeTravel,mazeSearch,mazeClaim,mazeBonus,mazeAction,mazeRetreat,mazeReward,mazeVoteAbandon,mazeTick,nextMazeDeadline,mazePublic,resumeMazeClock} from './maze-play.mjs';
+import {startGlassTrial,createMaze,joinMaze,leaveMaze,mazeTravel,mazeSearch,mazeClaim,mazeBonus,mazeAction,mazeRetreat,mazeReward,mazeVoteAbandon,mazeTick,nextMazeDeadline,mazePublic,resumeMazeClock} from './maze-play.mjs';
 import {ensureChat,chatForViewer,postChat,togglePersonalMute,reportChat,toggleAdminMute} from './chat.mjs';
-import {ensureWorld,freshState,ensurePlayer,markDisconnected,move,submitAction,claimLoot,resetTestAdventure,equipItem,unequipItem,bindEnchantment,usePotion,claimTrainingRack,enterQuest,replayQuest,rollMovement,voteFinishQuest,returnToCamp,buyFromShop,sellToShop,resumeQuest,submitSequentialAction,endTurn,assertGlobalTurn,tick,publicState,ROOM_DATA,claimQuestReward,selectClass} from './engine.mjs';
+import {LEVEL_CAP,ensureWorld,freshState,ensurePlayer,markDisconnected,move,submitAction,claimLoot,resetTestAdventure,equipItem,unequipItem,bindEnchantment,usePotion,claimTrainingRack,enterQuest,replayQuest,rollMovement,voteFinishQuest,returnToCamp,buyFromShop,sellToShop,resumeQuest,submitSequentialAction,endTurn,assertGlobalTurn,tick,publicState,ROOM_DATA,claimQuestReward,selectClass} from './engine.mjs';
 
 const ROOT='/dicebound-v2';
 const COOKIE='db4_v2_session';
+const glassTrials=['maze-entrance','maze-watch','maze-lantern','maze-crossing','maze-queen','maze-three-stones',
+  'maze-iron-regent','maze-cinder-wyrm','maze-root-colossus','maze-hourglass-warden','maze-hollow-titan'];
 const trialWorlds = new Map([
+  ...glassTrials.map(key=>[key,'quest-v2-glass-r1-'+key]),
   ...Array.from({length:15},(_,i)=>['citadel-q15-r'+(i+1),'quest-v2-citadel-q15-r'+(i+1)]),
   ...Array.from({length:15},(_,i)=>['abyss-q14-r'+(i+1),'quest-v2-abyss-q14-r'+(i+1)]),
   ...Array.from({length:15},(_,i)=>['sky-q13-r'+(i+1),'quest-v2-sky-q13-r'+(i+1)]),
@@ -64,9 +67,13 @@ async function validSession(req,env){
     return {id:parsed.id,name:env['PLAYER_'+index+'_NAME']||`Player ${['One','Two','Three','Four'][index-1]}`};
   }catch{return null}
 }
-function loginScreen(error=''){
+function trialQuery(url){
+  const trial=new URL(url).searchParams.get('trial');
+  return glassTrials.includes(trial)?'?trial='+encodeURIComponent(trial):'';
+}
+function loginScreen(error='',query=''){
   const message=error?'<p class="error" role="alert">That invitation code was not accepted.</p>':'';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DICEBOUND 4.0 V2 — Visual Lab</title><style>body{min-height:100dvh;display:grid;place-items:center;background:radial-gradient(#1c3550,#050b16);font:16px system-ui;color:#e9dcc0;margin:0}.card{max-width:370px;width:calc(100% - 48px);padding:30px;background:#101b2be8;border:1px solid #9f804a;border-radius:20px;box-shadow:0 25px 90px #0008}h1{font:32px Georgia;color:#e9c77b}.error{color:#ffaaaa}label{display:block;margin:18px 0 8px}input{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;border:1px solid #9f804a;background:#081323;color:white;font-size:17px}button{width:100%;margin-top:18px;padding:13px;background:#d9b978;color:#151a23;border:0;border-radius:10px;font-weight:700}small{color:#c2c8cc}</style></head><body><main class="card"><h1>🎲 DICEBOUND 4.0 V2</h1><p>Isolated visual development copy · adult testers only</p>${message}<form action="${ROOT}/api/login" method="POST"><label for="code">Parent-issued invitation code</label><input id="code" name="code" type="password" autocomplete="off" required minlength="20" maxlength="256"><button type="submit">Enter prototype</button></form><p><small>For development testing only. Do not invite children until parental authentication, moderation and privacy safeguards are complete.</small></p></main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DICEBOUND 4.0 V2 — Visual Lab</title><style>body{min-height:100dvh;display:grid;place-items:center;background:radial-gradient(#1c3550,#050b16);font:16px system-ui;color:#e9dcc0;margin:0}.card{max-width:370px;width:calc(100% - 48px);padding:30px;background:#101b2be8;border:1px solid #9f804a;border-radius:20px;box-shadow:0 25px 90px #0008}h1{font:32px Georgia;color:#e9c77b}.error{color:#ffaaaa}label{display:block;margin:18px 0 8px}input{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;border:1px solid #9f804a;background:#081323;color:white;font-size:17px}button{width:100%;margin-top:18px;padding:13px;background:#d9b978;color:#151a23;border:0;border-radius:10px;font-weight:700}small{color:#c2c8cc}</style></head><body><main class="card"><h1>🎲 DICEBOUND 4.0 V2</h1><p>Isolated visual development copy · adult testers only</p>${message}<form action="${ROOT}/api/login${query}" method="POST"><label for="code">Parent-issued invitation code</label><input id="code" name="code" type="password" autocomplete="off" required minlength="20" maxlength="256"><button type="submit">Enter prototype</button></form><p><small>For development testing only. Do not invite children until parental authentication, moderation and privacy safeguards are complete.</small></p></main></body></html>`;
 }
 function goodOrigin(req){const origin=req.headers.get('origin');if(!origin)return false;try{return new URL(origin).origin===new URL(req.url).origin}catch{return false}}
 function configured(env){return env.INVITE_TOKEN_1?.length>=24&&env.INVITE_TOKEN_2?.length>=24&&env.COOKIE_SECRET?.length>=32&&env.INVITE_TOKEN_1!==env.INVITE_TOKEN_2&&![env.INVITE_TOKEN_1,env.INVITE_TOKEN_2,env.COOKIE_SECRET].some(x=>x.includes('REPLACE_WITH'))}
@@ -77,10 +84,10 @@ async function doLogin(req,env){
   if(!type.includes('application/x-www-form-urlencoded')&&!type.includes('multipart/form-data'))return reply('Unsupported form.',415);
   const form=await req.formData();const code=String(form.get('code')||'');
   const id=code===env.INVITE_TOKEN_1?'one':code===env.INVITE_TOKEN_2?'two':(env.INVITE_TOKEN_3?.length>=24&&code===env.INVITE_TOKEN_3)?'three':(env.INVITE_TOKEN_4?.length>=24&&code===env.INVITE_TOKEN_4)?'four':null;
-  if(!id)return reply(loginScreen(true),401);
+  if(!id)return reply(loginScreen(true,trialQuery(req.url)),401);
   const data=b64url(encoder.encode(JSON.stringify({id,exp:Date.now()+1000*60*60*12})));
   const cookie=`${COOKIE}=${data}.${await signature(data,env.COOKIE_SECRET)}; HttpOnly; SameSite=Strict; Path=${ROOT}; Max-Age=43200${new URL(req.url).protocol==='https:'?'; Secure':''}`;
-  return new Response(null,{status:303,headers:{'location':`${ROOT}/`,'set-cookie':cookie,'cache-control':'no-store'}});
+  return new Response(null,{status:303,headers:{'location':`${ROOT}/${trialQuery(req.url)}`,'set-cookie':cookie,'cache-control':'no-store'}});
 }
 export default {
   async fetch(req,env){
@@ -193,7 +200,7 @@ export default {
     }
     if(req.method==='POST'&&u.pathname===ROOT+'/api/login')return doLogin(req,env);
     const identity=await validSession(req,env);
-    if(!identity)return reply(loginScreen(),401,{'x-frame-options':'DENY'});
+    if(!identity)return reply(loginScreen(false,trialQuery(req.url)),401,{'x-frame-options':'DENY'});
     if(req.method==='GET'&&u.pathname===ROOT+'/api/me')return reply(identity);
     if(req.method==='POST'&&u.pathname===ROOT+'/api/logout'){
       if(!goodOrigin(req))return reply('Origin mismatch.',403);
@@ -224,6 +231,26 @@ export default {
   }
 };
 
+function enterGlassTrial(game,id,name,trial){
+  const hero=ensurePlayer(game,id,name,null);
+  if(hero.glassTrialStarted)return;
+  hero.room='camp';
+  hero.level=LEVEL_CAP;
+  if(!hero.classChosen)selectClass(game,id,hero.klass);
+  hero.hp=hero.maxHp;
+  game.completedQuests=Array.from({length:15},(_,i)=>i+1);
+  game.unlockedQuest=15;
+  hero.gold=1000;
+  for(const sku of ['sword-legendary','armour-legendary']){
+    buyFromShop(game,id,sku);
+    const item=hero.inventory.equipment.at(-1);
+    equipItem(game,id,item.id,item.category==='Armour'?'armour':'weapon');
+  }
+  for(let i=0;i<3;i++)buyFromShop(game,id,'potion');
+  game.glassTrial=trial;
+  startGlassTrial(game,hero,trial);
+}
+
 export class GameRoom extends DurableObject {
   constructor(ctx,env){super(ctx,env);this.ready=ctx.blockConcurrencyWhile(async()=>{
     this.game=await ctx.storage.get('live')||freshState();
@@ -249,6 +276,7 @@ export class GameRoom extends DurableObject {
       const startRoom=trial==='caravan-q5-r1'?'q5r1':trial==='rushing-dunes-q5-r2'?'q5r2':'q5r'+trial.slice(-1);
       ensureCaravanTrialPlayer(this.game,id,req.headers.get('x-dicebound-name'),startRoom);
     }
+    else if(glassTrials.includes(trial))enterGlassTrial(this.game,id,req.headers.get('x-dicebound-name'),trial);
     else if(/^monastery-q7-r[1-8]$/.test(trial||''))ensureMonasteryTrialPlayer(this.game,id,req.headers.get('x-dicebound-name'),'q7r'+trial.slice(-1));
     else if(/^citadel-q15-r(?:1[0-5]|[1-9])$/.test(trial||''))ensureCitadelTrialPlayer(this.game,id,req.headers.get('x-dicebound-name'),trial.replace('citadel-q15-','q15'));
     else if(/^abyss-q14-r(?:1[0-5]|[1-9])$/.test(trial||''))ensureAbyssTrialPlayer(this.game,id,req.headers.get('x-dicebound-name'),trial.replace('abyss-q14-','q14'));
@@ -353,6 +381,7 @@ export class GameRoom extends DurableObject {
         if(id!=='one')throw new Error('Only Player One can reset this technical test adventure');
         const monasteryStart=this.game.monasteryTrialRoom;
         const chaosStart=this.game.chaosTrialRoom;
+        const glassTrial=this.game.glassTrial;
         const citadelStart=this.game.citadelTrialRoom;
         const abyssStart=this.game.abyssTrialRoom;
         const skyStart=this.game.skyTrialRoom;
@@ -374,6 +403,7 @@ export class GameRoom extends DurableObject {
           this.game.diceworksTrialRoom=diceworksStart;
           for(const player of Object.values(this.game.players))if(player.connected)ensureDiceworksTrialPlayer(this.game,player.id,player.name,diceworksStart);
         }
+        if(glassTrial)for(const p of Object.values(this.game.players))if(p.connected)enterGlassTrial(this.game,p.id,p.name,glassTrial);
         if(citadelStart){
           this.game.citadelTrialRoom=citadelStart;
           for(const player of Object.values(this.game.players))if(player.connected)ensureCitadelTrialPlayer(this.game,player.id,player.name,citadelStart);

@@ -3,6 +3,7 @@
  * This is a beta implementation; account-level transactional durability and child
  * permissions remain separate release requirements.
  */
+import {mazeTrials,bossTrialSeeds} from '../public/v2-maze-boss-trials.mjs';
 import {generateEndgameMaze,seededRandom,shortestPath} from './endgame-maze.mjs';
 import {effectiveStats,rollDie,awardXp,xpRequiredForLevel,RARITY_DICE,LEVEL_CAP,classFindChance,classGoldBonus,classBonusAttackDie,classBonusDefenceDie,classBombDie} from './engine.mjs';
 import {BOSS_KITS,bossSetup,inspectBossPoint,useBossPoint,bossWeaknessMultiplier,bossMinion,nextBossEvent,distance,clampArena} from './maze-boss-kits.mjs';
@@ -35,6 +36,10 @@ export function createMaze(s,id,slot,seed,now=stamp()){
  if(old&&old.status==='active'&&active(s,old).length)throw new Error('All players must leave first');
  if(typeof seed!=='string'||seed.length<8)throw new Error('Server-generated seed required');
  const map=generateEndgameMaze({seed,previousBossId:s.lastMazeBoss});
+ return openExpedition(s,p,slot,map,now);
+}
+function openExpedition(s,p,slot,map,now){
+ const id=p.id;
  s.lastMazeBoss=map.bossId;
  const checkpoints=shortestPath(map.rooms,map.entrance,map.bossRoomId).filter((_,i)=>i===6||i===12);
  const run={slot,map,status:'active',positions:{},seen:[map.entrance],searched:[],revealed:[],clues:[],checkpoints,checkpoint:map.entrance,
@@ -43,6 +48,53 @@ export function createMaze(s,id,slot,seed,now=stamp()){
  s.mazeRuns[slot]=run;p.mazeSlot=slot;p.mazeTile={x:1,y:3};run.positions[id]=map.entrance;
  msg(s,`${p.name} opened Endgame Maze ${slot}: ${map.roomCount} rooms await.`,now);s.revision++;
  return {saved:'room-entry'};
+}
+// Called only by the Worker in an isolated, named playtest world.
+export function startGlassTrial(s,p,trial,now=stamp()){
+ const slot=1;
+ if(!mazeTrials.includes(trial))throw new Error('Unknown Maze trial');
+ if(p.glassTrialStarted)return;
+ progress(s);
+ let run=s.mazeRuns[slot];
+ if(!run){
+  const bossTrial=Object.hasOwn(bossTrialSeeds,trial);
+  const seed=bossTrial?bossTrialSeeds[trial]:trial==='maze-three-stones'?'three-stones-683':'glass-court-11659';
+  openExpedition(s,p,slot,generateEndgameMaze({seed}),now);
+  run=s.mazeRuns[slot];
+  // Start at the approach so the normal travel action opens the encounter.
+  const targets={'maze-lantern':'mz010','maze-crossing':'mz011','maze-queen':run.map.bossRoomId};
+  if(bossTrial)targets[trial]=run.map.bossRoomId;
+  if(trial==='maze-watch'){
+   mazeTravel(s,p.id,'S',now);
+  }else if(Object.hasOwn(targets,trial)){
+   const target=targets[trial];
+   const path=shortestPath(run.map.rooms,run.map.entrance,target);
+   const approach=path.at(-2);
+   run.checkpoint=approach;
+   run.seen=path.slice(0,-1);
+   run.positions[p.id]=approach;
+   const battle=battleFor(s,run,approach);
+   battle.status='cleared';
+   battle.enemies=[];
+   run.checkpointSeen=[...run.seen];
+   run.checkpointFights=clone(run.fights);
+   const direction=Object.entries(run.map.rooms[approach].connections).find(([,id])=>id===target)[0];
+   mazeTravel(s,p.id,direction,now);
+  }
+ }else if(run.status==='active'){
+  joinMaze(s,p.id,slot,now);
+  const companion=active(s,run).find(id=>id!==p.id);
+  if(companion){
+   const room=run.positions[companion];
+   run.positions[p.id]=room;
+   if(room===run.map.bossRoomId && run.fights[room]?.status==='active'){
+    p.mazeTile={x:1,y:3};
+    run.bossEntryFrom[p.id]=run.bossEntryFrom[companion];
+    adaptBossParty(s,run,run.fights[room],now);
+   }
+  }
+ }
+ p.glassTrialStarted=true;
 }
 export function joinMaze(s,id,slot,now=stamp()){
  progress(s);const p=account(s,id);inCamp(s,p);

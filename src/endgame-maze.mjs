@@ -47,7 +47,7 @@ function blueprint(seed,attempt,target){
     if(!cells.has(key(nx,ny))){chosen={p,nx,ny};break}}
    if(chosen)break;
   }
-  if(!chosen)throw new Error('Layout growth failed');
+  if(!chosen)return null; // Let the bounded attempt loop try the next layout.
   const room=freshRoom(`mz${String(i).padStart(3,'0')}`,chosen.nx,chosen.ny);rooms[room.id]=room;cells.set(key(room.x,room.y),room.id);connect(chosen.p,room);candidates.push(room.id);
  }
  // Add a few genuine loops while retaining boss distance at 15–20 steps.

@@ -15,6 +15,9 @@ import {isV2ArtRoom,paintArtBackdrop,paintStoneFloorTile,paintIsoFloorTile,paint
  */
 const ROOT = new URL('.',import.meta.url).pathname.replace(/\/$/,'');
 const CLIENT_BUILD='VISUAL V2 · QUEST 8 DICEWORKS R1 · QUEST 7 MONASTERY R1 · QUEST 6 CRYPT OBSTACLES R3 · QUEST 3 WALLS R1 · QUEST 2 POLISH R2 · QUEST 5 COMPLETE R1 · Q5-1 CARAVAN GATE R1 · Q5-2 RUSHING DUNES R1 · Q1 SOFT OBSTACLE EDGES · QUEST 1 WOODLAND COHESION R2 · QUEST 3 GIANTWOOD R5 FULL ASSET RECOVERY · LEVEL HUD · QUEST 4 THE GLITTERING GIANTS R1';
+const localPlay=ROOT.endsWith('/local');
+let sendLocal;
+if(localPlay)document.body.classList.add('local-play');
 const $ = id => document.getElementById(id);
 initPremiumWoodland();
 
@@ -270,7 +273,7 @@ $('cinematicQ5Test').addEventListener('click', () => {
   if (desertTrials.has(selected)) location.href = '?trial=' + selected;
 });
 $('cinematicTrialReturn').hidden = !desertTrial;
-$('cinematicTrialReturn').addEventListener('click', () => { location.href = './'; });
+$('cinematicTrialReturn').addEventListener('click', () => { location.href = './?play=online'; });
 const notices=[];let noticeTimer=null;
 function showNotice(title,body,kind='level'){
  const notice=$('milestoneNotice');const close=$('noticeClose');
@@ -302,7 +305,7 @@ function consumeEvents(snapshot,player){
 }
 function setConnection(text,ok){connected=ok;$('connectionText').textContent=text;$('connectionDot').classList.toggle('online',ok);if(!ok)updateGuardianTargets()}
 function toast(text){const el=$('toast');el.textContent=text;el.style.display='block';clearTimeout(errorTimer);errorTimer=setTimeout(()=>el.style.display='none',3200)}
-function send(packet){if(socket?.readyState!==WebSocket.OPEN){toast('Reconnecting… please wait.');return}socket.send(JSON.stringify(packet))}
+function send(packet){if(localPlay){sendLocal?.(packet);return;}if(socket?.readyState!==WebSocket.OPEN){toast('Reconnecting… please wait.');return}socket.send(JSON.stringify(packet))}
 function requestMove(dir){
   if(!state||!me)return toast('Waiting for the game to connect.');
   const b=state.rooms[me.room].battle;
@@ -388,7 +391,20 @@ function positionPortalArrows(projection,width,height){
   btn.title=btn.disabled?'Stand on the doorway square at the middle of the '+(west?'west':'east')+' wall, roll D6 and wait for your turn.':west?'Enter the west doorway':canFinish?'Finish quest and return to camp':'Enter the east doorway';
  }
 }
-function connect(){if(authClosed)return;const u=new URL(ROOT+'/api/ws',location.origin);u.protocol=location.protocol==='https:'?'wss:':'ws:';
+function connect(){
+  if(localPlay){
+    import('./v2-hotseat.mjs').then(({startHotseat})=>startHotseat({
+      publish(snapshot){
+        if(me?.id!==snapshot.me){selectedEnemyId=null;lastSeenEvent=null;}
+        state=snapshot;me=state.players[state.me];consumeEvents(state,me);syncUI();
+        setConnection('Local · '+me.name,true);
+      },
+      onReady(handler){sendLocal=handler;setConnection('Local game',true);},
+      onError:toast
+    })).catch(()=>toast('Could not load local play. Reload this page to retry.'));
+    return;
+  }
+  if(authClosed)return;const u=new URL(ROOT+'/api/ws',location.origin);u.protocol=location.protocol==='https:'?'wss:':'ws:';
   if(desertTrial)u.searchParams.set('trial',desertTrial);
   else if(trial)u.searchParams.set('trial','balance-v9');socket=new WebSocket(u);
   socket.onopen=()=>setConnection(desertTrial?'Live · separate test save':'Live · shared adventure',true);
@@ -1116,7 +1132,7 @@ $('potionAllyBtn').onclick=()=>{
   send({type:'potion',target:ally.id});
 };
 $('toggleView').onclick=()=>{view=view==='tactical'?'illustrated':'tactical';$('toggleView').textContent=view==='tactical'?'▦ Tactical':'◇ Illustrated';render()};
-$('logoutBtn').onclick=()=>{const form=document.createElement('form');form.method='POST';form.action=ROOT+'/api/logout';document.body.append(form);form.submit()};
+$('logoutBtn').onclick=()=>{if(localPlay){location.assign('../');return;}const form=document.createElement('form');form.method='POST';form.action=ROOT+'/api/logout';document.body.append(form);form.submit()};
 // Game-level shortcuts: activate the REAL buttons, never bypass their disabled
 // state or duplicate their authoritative WebSocket commands.
 const cinHotkeys=$('cinHotkeyHelp');

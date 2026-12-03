@@ -97,7 +97,9 @@ test('global turn, wait owner and deadline are visible to each client; inventory
 test('worker uses a global alarm and authenticates gameplay commands',async()=>{
  const {readFileSync}=await import('node:fs');
  const worker=readFileSync(new URL('../src/worker.mjs',import.meta.url),'utf8');
+ const commands=readFileSync(new URL('../src/play-command.mjs',import.meta.url),'utf8');
+ assert(worker.includes('playCommand(this.game,id,packet)'));
  assert(worker.includes('const nextTime=Math.min(ordinary,nextMazeDeadline(this.game))')); 
- assert(worker.includes('assertGlobalTurn(this.game,id)'));
- assert(worker.includes("packet.type==='end-turn'"));
+ assert(commands.includes('assertGlobalTurn(game,id)'));
+ assert(commands.includes("packet.type==='end-turn'"));
 });

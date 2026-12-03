@@ -136,9 +136,11 @@ test('a reset in the balance trial stays in balance-trial mode',()=>{
 test('the worker routes player actions through sequential authorization and End Turn',async()=>{
  const fs=await import('node:fs');
  const worker=fs.readFileSync(new URL('../src/worker.mjs',import.meta.url),'utf8');
- assert(worker.includes('submitSequentialAction(this.game,id,packet.action)'));
- assert(worker.includes("packet.type==='end-turn'"));
- assert(worker.includes("packet.type==='return-camp'"));
+ const commands=fs.readFileSync(new URL('../src/play-command.mjs',import.meta.url),'utf8');
+ assert(worker.includes('playCommand(this.game,id,packet)'));
+ assert(commands.includes('submitSequentialAction(game,id,packet.action)'));
+ assert(commands.includes("packet.type==='end-turn'"));
+ assert(commands.includes("packet.type==='return-camp'"));
  assert(worker.includes("['balance-v9', 'quest-v9-balance-trial']"));
  assert(worker.includes("trialWorld || 'quest-01-two-player-prototype'"));
 });

@@ -47,14 +47,14 @@ test('successful V2 login redirects into prefix and protected game + Art Lab pat
   const login=new Request(`${ROOT}/api/login`,{
     method:'POST',
     headers:{Origin:'https://test.example','content-type':'application/x-www-form-urlencoded'},
-    body:'code='+vars.INVITE_TOKEN_1,
+    body:'party=ORIGINAL&token='+vars.INVITE_TOKEN_1,
     redirect:'manual'
   });
   const response=await worker.fetch(login,e);
   assert.equal(response.status,303);
-  assert.equal(response.headers.get('location'),'/dicebound-v2/');
+  assert.equal(response.headers.get('location'),'/dicebound-v2/?play=online');
   const cookie=response.headers.get('set-cookie').split(';')[0];
-  for(const [path, marker] of [['/','DICEBOUND-V2-APP'],['/v2-art-preview.html','V2-ART-LAB'],['/app.js','app']]){
+  for(const [path, marker] of [['/?play=online','DICEBOUND-V2-APP'],['/v2-art-preview.html','V2-ART-LAB'],['/app.js','app']]){
     const result=await worker.fetch(new Request(ROOT+path,{headers:{cookie}}),e);
     assert.equal(result.status,200,path);
     assert.match(await result.text(),new RegExp(marker));
@@ -67,13 +67,13 @@ test('successful V2 login redirects into prefix and protected game + Art Lab pat
 
 // Regression for the user's failure: the *first navigation* to the V2 URL
 // must show the login form unless a valid cookie already exists.
-test('unauthenticated V2 URL shows login before any sign-in, including ChatGPT tracking query',async()=>{
+test('V2 entry offers both play modes before sign-in, including ChatGPT tracking query',async()=>{
   const worker=workerForRoutingTest();
   const e=envWithAssets();
   for(const suffix of ['/', '/?utm_source=chatgpt.com']){
     const res=await worker.fetch(new Request(ROOT+suffix),e);
-    assert.equal(res.status,401);
-    assert.match(await res.text(),/Parent-issued invitation code/);
+    assert.equal(res.status,200);
+    const menu=await res.text();assert.match(menu,/Play locally/);assert.match(menu,/Play online/);
   }
   assert.deepEqual(e.hits,[], 'unauthenticated requests must never access static assets');
   const outside=await worker.fetch(new Request('https://test.example/different-route'),e);
@@ -96,4 +96,29 @@ test('Cloudflare none-mode asset root is not a substitute for explicit index.htm
   assert.equal(root.status,404);
   const index=await e.ASSETS.fetch(new Request('https://test.example/index.html'));
   assert.equal(index.status,200);
+});
+
+test('local board opens without a session; local API paths cannot enter an online game',async()=>{
+ const w=workerForRoutingTest(),e=envWithAssets(),get=path=>w.fetch(new Request(ROOT+path),e);
+ const picker=await (await get('/?mode=local')).text();
+ for(let n=1;n<=4;n++)assert.ok(picker.includes('local/?players='+n));
+ assert.match(await (await get('/local/?players=4')).text(),/DICEBOUND-V2-APP/);
+ assert.equal((await get('/local/app.js')).status,200);
+ assert.equal((await get('/local/api/ws')).status,404);assert.equal((await get('/api/ws')).status,401);
+});
+test('player credentials and game codes route shared and separate parties',async()=>{
+ const w=workerForRoutingTest(),names=[],env={...envWithAssets(),V2_GAME_ROOM:{
+   idFromName:n=>n,get:n=>({fetch:req=>{names.push([n,req.headers.get('x-dicebound-player')]);return new Response('ok');}})
+ }};
+ const post=(token,party)=>w.fetch(new Request(ROOT+'/api/login',{method:'POST',
+   headers:{Origin:'https://test.example','content-type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams({token,party})}),env);
+ for(const [token,party] of [[vars.INVITE_TOKEN_1,''],['invalid','JOE42'],[vars.INVITE_TOKEN_1,'../escape']])
+   assert.equal((await post(token,party)).status,401);
+ for(const [token,party] of [[vars.INVITE_TOKEN_1,'JOE42'],[vars.INVITE_TOKEN_2,'joe42'],[vars.INVITE_TOKEN_1,'TEAM7']]){
+   const res=await post(token,party);assert.equal(res.status,303);
+   await w.fetch(new Request(ROOT+'/api/ws?party=OTHER',{headers:{cookie:res.headers.get('set-cookie').split(';')[0],upgrade:'websocket'}}),env);
+ }
+ assert.equal(names[0][0],names[1][0]);assert.notEqual(names[0][0],names[2][0]);
+ assert.deepEqual(names.map(e=>e[1]),['one','two','one']);
 });

@@ -164,10 +164,12 @@ test('new shop data is client-visible, teammates private inventory stays redacte
 });
 test('separate balance-test Durable Object and authenticated base live world remain distinct in worker routing',async()=>{
  const fs=await import('node:fs');const worker=fs.readFileSync(new URL('../src/worker.mjs',import.meta.url),'utf8');
+ const commands=fs.readFileSync(new URL('../src/play-command.mjs',import.meta.url),'utf8');
+ assert(worker.includes('playCommand(this.game,id,packet)'));
  assert(worker.includes("['balance-v9', 'quest-v9-balance-trial']"));
  assert(worker.includes("trialWorld || 'quest-01-two-player-prototype'"));
  assert(worker.includes("if(trialWorld)headers.set('x-dicebound-trial',requestedTrial)"));
- assert(worker.includes("packet.type==='roll-move'"));
+ assert(commands.includes("packet.type==='roll-move'"));
 });
 
 test('room treasure cannot be farmed from the merchant camp',()=>{

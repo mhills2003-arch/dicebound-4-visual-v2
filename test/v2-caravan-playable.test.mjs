@@ -79,7 +79,7 @@ test('authenticated Caravan trial is routed to its own persistent world, separat
  const source=readFileSync(new URL('../src/worker.mjs',import.meta.url),'utf8').replace(/^import .+;\s*$/gm,'').replace('export default {','globalThis.worker={').replace('export class GameRoom extends DurableObject','class GameRoom extends DurableObject');
  runInNewContext(source,sandbox);const names=[],headers=[];
  const env={INVITE_TOKEN_1:'A'.repeat(36),INVITE_TOKEN_2:'B'.repeat(36),COOKIE_SECRET:'C'.repeat(48),V2_GAME_ROOM:{idFromName(n){names.push(n);return n},get(){return{fetch(r){headers.push(r.headers.get('x-dicebound-trial'));return new Response('OK')}}}}};
- const login=await sandbox.worker.fetch(new Request('https://test.example/dicebound-v2/api/login',{method:'POST',headers:{Origin:'https://test.example','content-type':'application/x-www-form-urlencoded'},body:'code='+env.INVITE_TOKEN_1}),env);
+ const login=await sandbox.worker.fetch(new Request('https://test.example/dicebound-v2/api/login',{method:'POST',headers:{Origin:'https://test.example','content-type':'application/x-www-form-urlencoded'},body:'party=ORIGINAL&token='+env.INVITE_TOKEN_1}),env);
  const cookie=login.headers.get('set-cookie').split(';')[0];
  for(const suffix of ['','?trial=balance-v9','?trial=caravan-q5-r1','?trial=rushing-dunes-q5-r2',...Array.from({length:6},(_,i)=>'?trial=quest5-room'+(i+3)),...Array.from({length:5},(_,i)=>'?trial=mine-q2-r'+(i+1)),'?trial=unrecognised']){
   const r=await sandbox.worker.fetch(new Request('https://test.example/dicebound-v2/api/ws'+suffix,{headers:{cookie,Upgrade:'websocket','x-dicebound-trial':'caravan-q5-r1'}}),env);assert.equal(r.status,200);
